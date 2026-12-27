@@ -1,0 +1,784 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:;" />
+  <title>cue</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Dedicated drag handle / top bar -->
+    <div id="toolbar">
+      <div class="drag-pill" title="Drag to move window">
+        <span class="drag-dots" aria-hidden="true"></span>
+        <span class="drag-label">Drag</span>
+      </div>
+      <button class="tb-logo" id="logo-btn" title="How to use cue" aria-label="How to use cue"></button>
+      <button class="tb-settings" id="tb-settings-btn" title="Settings" aria-label="Settings"></button>
+      <div class="tb-divider"></div>
+      <button class="tb-hide" id="hide-btn" title="Hide" aria-label="Hide"><span class="chev"></span><span class="tb-hide-label">Hide</span></button>
+      <div class="tb-divider"></div>
+      <button class="tb-stop" id="stop-btn" title="Start session" aria-label="Start session">
+        <span class="ic"></span><span class="tb-stop-label">Start session</span>
+      </button>
+      <div class="tb-divider"></div>
+      <div class="tb-opacity-wrap">
+        <button class="tb-opacity" id="opacity-btn" title="Opacity" aria-label="Opacity" aria-expanded="false">
+          <span class="ic"></span>
+        </button>
+        <div id="opacity-popover" class="opacity-popover hidden">
+          <div class="opacity-label">Opacity</div>
+          <div class="opacity-row">
+            <input type="range" id="tb-opacity-slider" min="20" max="100" step="1" value="100" />
+            <span id="tb-opacity-value">100%</span>
+          </div>
+        </div>
+      </div>
+      <div class="tb-divider"></div>
+      <button class="tb-quit" id="quit-btn" title="Quit cue" aria-label="Quit cue"></button>
+      <div class="tb-divider"></div>
+      <div id="interactive-pill" class="interactive-pill locked" title="Click-through status (Ctrl+Shift+, to toggle)">
+        <span class="pill-dot"></span><span class="pill-text">Pass-Through</span>
+      </div>
+      <div id="history-pill" class="history-pill hidden" title="Response history (Ctrl+Shift+Up/Down)">[0/0]</div>
+    </div>
+
+    <!-- Main assistant panel -->
+    <div id="panel-wrap">
+      <span id="live-dot" class="off"></span>
+      <div id="stt-status" class="stt-status stt-disconnected">Transcription off</div>
+      <div id="panel-columns">
+        <div id="panel" class="glass no-drag">
+          <div id="directive-badge" class="directive-badge hidden">
+            <span class="directive-icon">⚡</span>
+            <span class="directive-text"></span>
+            <button class="directive-clear" id="directive-clear-btn" title="Clear directive" aria-label="Clear directive">✕</button>
+          </div>
+          <div id="messages"></div>
+
+          <!-- Suggestion card for autoanswer:offer -->
+          <div id="autoanswer-offer-card" class="autoanswer-offer-card hidden">
+            <div class="offer-card-header">
+              <span class="offer-card-icon">💡</span>
+              <span class="offer-card-title">Auto-Answer Suggestion</span>
+              <button id="offer-card-close" class="offer-card-dismiss" title="Dismiss" aria-label="Dismiss">✕</button>
+            </div>
+            <div id="offer-card-text" class="offer-card-text"></div>
+            <div class="offer-card-actions">
+              <button id="offer-card-answer" class="offer-btn-primary">Answer</button>
+              <button id="offer-card-dismiss" class="offer-btn-ghost">Dismiss</button>
+            </div>
+          </div>
+
+          <div id="action-row">
+            <button class="act act-primary" data-mode="say"
+              title="Suggests what to say next based on the conversation">
+              <span class="ic"></span><span>What should I say?</span>
+              <span class="shortcut-hint" id="say-shortcut-hint"></span>
+            </button>
+            <button class="act act-secondary" data-mode="assist"
+              title="Scans your screen and conversation to decide what you need">
+              <span class="ic"></span><span>Smart assist</span>
+              <span class="shortcut-hint" id="assist-shortcut-hint"></span>
+            </button>
+            <button class="act" data-mode="recap"><span class="ic"></span><span>Recap</span></button>
+          </div>
+
+          <div id="composer">
+            <div id="stealth-typing-badge" class="stealth-typing-badge hidden">
+              <span class="stealth-dot"></span>
+              <span>Stealth typing active · Keys swallowed from OS</span>
+            </div>
+            <div id="attached-files-bar" class="attached-files-bar hidden"></div>
+            <div id="companion-chip-bar" class="companion-chip-bar hidden">
+              <span class="companion-chip-icon">🌐</span>
+              <span class="companion-chip-text" id="companion-chip-title">Captured: Web Page</span>
+              <button id="companion-chip-dismiss" class="companion-chip-dismiss" title="Dismiss context">✕</button>
+            </div>
+            <div id="input-area">
+              <div id="placeholder">Ask about your screen or conversation, or <span class="keycap">⌘</span><span class="keycap">⇧</span><span class="keycap">⏎</span> for Smart assist</div>
+              <textarea id="input" rows="1" spellcheck="false"></textarea>
+            </div>
+            <div id="composer-bottom">
+              <button id="smart-toggle" class="smart-pill" title="Toggle Smart model tier (Ctrl+Shift+Alt+S)"><span class="ic"></span><span>Smart</span></button>
+              <button id="auto-answer-toggle" class="smart-pill auto-pill" title="Auto-answer spoken questions when they finish (Ctrl+Shift+Alt+A)"><span class="ic"></span><span id="auto-answer-label">Auto</span></button>
+              <button id="cancel-answer-btn" class="cancel-pill hidden" title="Stop answer immediately (Esc / Ctrl+R)">✕ Stop</button>
+              <button id="history-btn" class="history-btn" title="Show everything said this session"><span class="ic"></span><span>Transcription history</span></button>
+              <button id="more-btn" class="more-btn" title="Settings"></button>
+              <div class="spacer"></div>
+              <button id="send-btn" title="Send"></button>
+            </div>
+          </div>
+        </div><!-- /panel -->
+
+        <!-- Live transcript feed outside the main window as a dedicated companion card -->
+        <div id="live-transcript-feed" class="live-transcript-feed">
+          <div class="live-feed-header">
+            <span class="live-feed-dot"></span>
+            <span class="live-feed-title">LIVE SPEECH</span>
+            <div class="spacer"></div>
+            <button type="button" id="live-feed-side-btn" class="live-feed-btn" title="Switch side (Left / Right)">⇄</button>
+          </div>
+          <div id="live-transcript-turns" class="live-transcript-turns"></div>
+          <div id="live-interim-bubble" class="live-interim-bubble hidden"></div>
+        </div>
+      </div><!-- /panel-columns -->
+
+      <!-- Transcript history sidebar — slides out from behind the panel's right edge -->
+      <div id="transcript-sidebar" class="transcript-sidebar">
+        <div class="ts-header">
+          <span class="ts-title">Transcription history</span>
+          <button class="ts-close-btn" id="close-sidebar-btn" title="Close history">✕</button>
+        </div>
+        <div id="ts-list" class="ts-list">
+          <div class="ts-placeholder">Conversation history will appear here when listening.</div>
+        </div>
+        <div class="ts-footer">
+          <button class="ts-clear-btn" id="clear-transcript-btn" title="Clear all history">Clear History</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div id="settings-scrim" class="hidden">
+    <div id="settings" class="glass">
+      <div class="s-head">
+        <div class="s-title">Settings</div>
+        <button id="s-close" class="s-close">Done</button>
+      </div>
+
+      <div id="settings-unlock-banner" class="settings-unlock-banner">
+        <span class="unlock-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span>
+        <span class="unlock-text">Pass-through clicking is active. Press <span class="keycap">Ctrl</span><span class="keycap">Shift</span><span class="keycap">,</span> to unlock clicking.</span>
+      </div>
+
+      <!-- Tab bar -->
+      <div class="s-tabs">
+        <button class="s-tab on" data-tab="keys">API Keys</button>
+        <button class="s-tab" data-tab="profile">Profile</button>
+        <button class="s-tab" data-tab="transcription">Sound</button>
+        <button class="s-tab" data-tab="style">Style</button>
+        <button class="s-tab" data-tab="hotkeys">Hotkeys</button>
+        <button class="s-tab" data-tab="companion">Companion</button>
+      </div>
+
+      <!-- Tab: Keys -->
+      <div class="s-body s-tab-pane" data-pane="keys">
+        <label class="s-label">Provider <span class="s-hint">✓ = active in hotkey rotation (Ctrl+Shift+Alt+Left/Right) &amp; selectable</span></label>
+        <div class="s-seg" id="provider-seg">
+  <button data-provider="publik" id="provider-publik" class="hidden">publik API <span class="provider-tick" data-tick-for="publik">✓</span><span class="s-default-badge">default</span></button>
+  <button data-provider="gemini">Gemini <span class="provider-tick" data-tick-for="gemini">✓</span></button>
+  <button data-provider="vertex" data-val="vertex">Vertex AI <span class="provider-tick" data-tick-for="vertex">✓</span></button>
+  <button data-provider="anthropic">Anthropic <span class="provider-tick" data-tick-for="anthropic" title="Toggle rotation inclusion">✓</span></button>
+  <button data-provider="antigravity">Antigravity <span class="provider-tick" data-tick-for="antigravity" title="Toggle rotation inclusion">✓</span></button>
+  <button data-provider="codex">Codex <span class="provider-tick" data-tick-for="codex" title="Toggle rotation inclusion">✓</span></button>
+  <button data-provider="openai">OpenAI <span class="provider-tick" data-tick-for="openai" title="Toggle rotation inclusion">✓</span></button>
+  <button data-provider="cerebras">Cerebras <span class="provider-tick" data-tick-for="cerebras" title="Toggle rotation inclusion">✓</span></button>
+  <button data-provider="groq">Groq <span class="provider-tick" data-tick-for="groq" title="Toggle rotation inclusion">✓</span></button>
+  <button data-provider="custom">Custom <span class="provider-tick" data-tick-for="custom" title="Toggle rotation inclusion">✓</span></button>
+  <button data-provider="ollama">Ollama <span class="provider-tick" data-tick-for="ollama" title="Toggle rotation inclusion">✓</span></button>
+  <button data-provider="minimax">MiniMax <span class="provider-tick" data-tick-for="minimax" title="Toggle rotation inclusion">✓</span></button>
+  <button data-provider="deepseek">DeepSeek <span class="provider-tick" data-tick-for="deepseek" title="Toggle rotation inclusion">✓</span></button>
+  <button data-provider="azure">Azure AI <span class="provider-tick" data-tick-for="azure" title="Toggle rotation inclusion">✓</span></button>
+</div>
+
+        <label class="s-label">API keys &amp; URLs <span class="s-hint">stored locally · never sent to any server</span></label>
+        <div class="s-field" data-key-for="cerebras"><span>Cerebras</span><input id="key-cerebras" type="password" placeholder="csk-..." autocomplete="off" /></div>
+        <div class="s-field" data-key-for="openai"><span>OpenAI</span><input id="key-openai" type="password" placeholder="sk-..." autocomplete="off" /></div>
+        <div class="s-field" data-key-for="anthropic"><span>Anthropic</span><input id="key-anthropic" type="password" placeholder="sk-ant-..." autocomplete="off" /></div>
+        <div class="s-field" data-key-for="gemini"><span>Gemini</span><input id="key-gemini" type="password" placeholder="AIza..." autocomplete="off" /></div>
+        <div class="s-field" data-key-for="deepgram"><span>Deepgram</span><input id="key-deepgram" type="password" placeholder="dg-..." autocomplete="off" /></div>
+        <div class="s-field" data-key-for="groq"><span>Groq</span><input id="key-groq" type="password" placeholder="gsk_..." autocomplete="off" /></div>
+        <div class="s-field" data-key-for="custom"><span>Custom</span><input id="key-custom" type="password" placeholder="optional" autocomplete="off" /></div>
+        <div class="s-field" data-key-for="minimax"><span>MiniMax</span><input id="key-minimax" type="password" placeholder="MiniMax API key" autocomplete="off" /></div>
+
+        <div id="minimax-region-settings" class="hidden">
+          <label class="s-label">MiniMax region <span class="s-hint">keys are region-bound — a Global key will 401 against China, and vice versa</span></label>
+          <div class="s-seg" id="minimax-region-seg">
+            <button data-region="global_en">Global</button>
+            <button data-region="cn_zh">China</button>
+          </div>
+        </div>
+
+        <div id="custom-endpoint-settings" class="hidden">
+          <label class="s-label" for="base-url">Custom endpoint <span class="s-hint">OpenAI-compatible chat API</span></label>
+          <div class="s-field"><span>Base URL</span><input id="base-url" type="url" placeholder="http://127.0.0.1:18789/v1" autocomplete="off" spellcheck="false" /></div>
+          <div class="s-help">Your Custom key and LLM requests are sent to this URL. To also use it for speech-to-text, pick Custom on the Audio tab — otherwise transcription uses OpenAI or Groq.</div>
+        </div>
+
+        <!-- publik API: the packaged-build default. Text and buttons are filled by
+             renderPublikBlock() from publik:state so the copy has one source. -->
+        <div id="publik-settings" class="publik-card hidden">
+          <div class="publik-line" id="publik-status-note">Not connected</div>
+          <div class="publik-line warn hidden" id="publik-low-note"></div>
+          <div class="s-note" id="publik-cost-note"></div>
+          <details class="publik-why" id="publik-why">
+            <summary id="publik-why-summary">Why it costs money</summary>
+            <div class="s-note" id="publik-why-text"></div>
+          </details>
+          <div class="s-note" id="publik-data-note"></div>
+          <div class="whisper-actions">
+            <button id="publik-setup" class="s-action hidden">Set up publik API</button>
+            <button id="publik-link" class="s-action primary hidden">Link this computer &amp; pick a plan</button>
+            <button id="publik-add-credit" class="s-action hidden">Add a plan or pack</button>
+            <button id="publik-reconnect" class="s-action hidden">Reconnect</button>
+            <button id="publik-pricing" class="s-action">How pricing works</button>
+            <button id="publik-byo" class="s-action">Use my own key instead</button>
+            <button id="publik-disconnect" class="s-action danger hidden">Disconnect publik API</button>
+          </div>
+        </div>
+        <div class="s-field" data-key-for="ollama"><span>Ollama URL</span><input id="key-ollama" type="text" placeholder="http://localhost:11434" autocomplete="off" /></div>
+        <div class="s-field" data-key-for="deepseek"><span>DeepSeek</span><input id="key-deepseek" type="password" placeholder="sk-..." autocomplete="off" /></div>
+        <div class="s-field" data-key-for="azure"><span>Azure AI Foundry</span><input id="key-azure" type="password" placeholder="azure key or Entra token" autocomplete="off" /></div>
+
+        <div id="azure-endpoint-settings" class="hidden">
+          <label class="s-label" for="azure-endpoint">Azure endpoint <span class="s-hint">Azure OpenAI: https://&lt;resource&gt;.openai.azure.com/openai · AI Foundry: https://&lt;host&gt;.cognitiveservices.azure.com (cue adds /openai/v1)</span></label>
+          <div class="s-field"><span>Endpoint</span><input id="azure-endpoint" type="text" placeholder="https://host.cognitiveservices.azure.com" autocomplete="off" /></div>
+        </div>
+
+        <div id="gemini-row" class="vertex-card hidden">
+          <div class="vertex-card-head">
+            <span class="vertex-card-title">Google Gemini Configuration</span>
+            <span class="vertex-badge ok">Active</span>
+          </div>
+          <div class="s-field">
+            <span>Thinking</span>
+            <div class="s-seg" id="gemini-thinking" style="flex:1;">
+              <button type="button" data-thinking="LOW" class="on">Low</button>
+              <button type="button" data-thinking="MEDIUM">Medium</button>
+              <button type="button" data-thinking="HIGH">High</button>
+            </div>
+          </div>
+          <div class="s-field">
+            <span>Search</span>
+            <label class="s-note" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input id="gemini-web-search" type="checkbox" style="width:auto;" />
+              Enable Google Search grounding
+            </label>
+          </div>
+        </div>
+
+        <div id="vertex-row" class="vertex-card hidden">
+          <div class="vertex-card-head">
+            <span class="vertex-card-title">Google Cloud Vertex AI</span>
+            <span id="vertex-sa-status" class="vertex-badge">ADC fallback</span>
+          </div>
+          <div class="s-field">
+            <span>Project ID</span>
+            <input id="vertex-project" type="text" placeholder="my-gcp-project-id" autocomplete="off" spellcheck="false" />
+          </div>
+          <div class="s-field">
+            <span>Region</span>
+            <select id="vertex-location" class="s-select compact">
+              <option value="global">global (recommended)</option>
+              <option value="us-central1">us-central1</option>
+              <option value="europe-west2">europe-west2</option>
+              <option value="us-east5">us-east5</option>
+              <option value="europe-west1">europe-west1</option>
+              <option value="asia-northeast1">asia-northeast1</option>
+            </select>
+          </div>
+          <label class="s-label" for="vertex-sa-json">Service Account JSON <span class="s-hint">paste JSON key or leave blank for gcloud ADC</span></label>
+          <textarea id="vertex-sa-json" rows="3" spellcheck="false" placeholder="{ &quot;type&quot;: &quot;service_account&quot;, &quot;project_id&quot;: &quot;...&quot;, &quot;client_email&quot;: &quot;...&quot;, &quot;private_key&quot;: &quot;...&quot; }"></textarea>
+          <div class="vertex-sa-actions">
+            <span class="s-note">Auto-extracts Project ID and signs RS256 OAuth tokens locally.</span>
+            <button id="vertex-sa-clear" type="button" class="s-action">Clear saved key</button>
+          </div>
+          <div class="s-field">
+            <span>Thinking</span>
+            <div class="s-seg" id="vertex-thinking" style="flex:1;">
+              <button type="button" data-thinking="LOW" class="on">Low</button>
+              <button type="button" data-thinking="MEDIUM">Medium</button>
+              <button type="button" data-thinking="HIGH">High</button>
+            </div>
+          </div>
+          <div class="s-field">
+            <span>Search</span>
+            <label class="s-note" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input id="vertex-web-search" type="checkbox" style="width:auto;" />
+              Enable Google Search grounding
+            </label>
+          </div>
+        </div>
+
+        <div id="antigravity-row" class="vertex-card hidden">
+          <div class="vertex-card-head">
+            <span class="vertex-card-title">Google Antigravity (OAuth)</span>
+            <span id="antigravity-auth-status" class="vertex-badge">Not signed in</span>
+          </div>
+          <div class="s-note">Sign in with your Google account to use Gemini 3.8 Flash and Gemini 3.1 Pro via Google Code Assist without an API key.</div>
+          <div class="vertex-sa-actions" style="margin-top:8px;">
+            <button id="antigravity-login-btn" type="button" class="s-action primary">Sign in with Google</button>
+            <button id="antigravity-logout-btn" type="button" class="s-action danger hidden">Sign out</button>
+          </div>
+          <div class="s-field" style="margin-top:8px;">
+            <span>Thinking</span>
+            <div class="s-seg" id="antigravity-thinking" style="flex:1;">
+              <button type="button" data-thinking="LOW" class="on">Low</button>
+              <button type="button" data-thinking="MEDIUM">Medium</button>
+              <button type="button" data-thinking="HIGH">High</button>
+            </div>
+          </div>
+          <div class="s-field">
+            <span>Search</span>
+            <label class="s-note" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input id="antigravity-web-search" type="checkbox" style="width:auto;" />
+              Enable Google Search grounding
+            </label>
+          </div>
+          <div class="s-help" style="margin-left:0;margin-top:2px;">Verdict: supported (grounding observed). Grounding metadata and fresh web results are returned by Google Code Assist.</div>
+        </div>
+
+        <div id="codex-row" class="vertex-card hidden">
+          <div class="vertex-card-head">
+            <span class="vertex-card-title">OpenAI Codex (ChatGPT OAuth)</span>
+            <span id="codex-auth-status" class="vertex-badge">Not signed in</span>
+          </div>
+          <div class="s-note">Sign in with your ChatGPT Plus, Pro, or Team account to use GPT-5.5 and GPT-5.5 Codex without an API key. Usage counts against your ChatGPT plan quota.</div>
+          <div class="vertex-sa-actions" style="margin-top:8px;">
+            <button id="codex-login-btn" type="button" class="s-action primary">Sign in with ChatGPT</button>
+            <button id="codex-logout-btn" type="button" class="s-action danger hidden">Sign out</button>
+          </div>
+        </div>
+
+        <div class="model-row-head">
+          <label class="s-label" style="margin:0;">Models <span class="s-hint">fast = Smart off · smart = Smart on</span></label>
+          <div class="model-controls-right">
+            <span id="models-live-badge" class="models-live-badge">Curated</span>
+            <button id="refresh-models-btn" type="button" class="s-action">↻ Refresh models</button>
+          </div>
+        </div>
+        <div class="model-slot-group">
+          <div class="s-field">
+            <span>Fast</span>
+            <select id="model-fast-select" class="s-select compact"></select>
+          </div>
+          <div class="s-field" id="model-fast-custom-row">
+            <span>Fast ID</span>
+            <input id="model-fast" type="text" placeholder="e.g. gemini-3.8-flash" autocomplete="off" />
+          </div>
+        </div>
+        <div class="model-slot-group">
+          <div class="s-field">
+            <span>Smart</span>
+            <select id="model-smart-select" class="s-select compact"></select>
+          </div>
+          <div class="s-field" id="model-smart-custom-row">
+            <span>Smart ID</span>
+            <input id="model-smart" type="text" placeholder="e.g. gemini-4-argon" autocomplete="off" />
+          </div>
+        </div>
+        <div class="model-slot-group" id="model-decision-row">
+          <div class="s-field">
+            <span>Decision</span>
+            <div id="model-decision-status" class="test-conn-status">gemini-decision-1 · Inactive (using fast-model fallback)</div>
+          </div>
+        </div>
+
+        <div class="test-conn-bar">
+          <button id="test-connection-btn" type="button" class="s-action primary">⚡ Test Connection</button>
+          <div id="test-connection-status" class="test-conn-status">Verify your current provider key &amp; selected model</div>
+        </div>
+
+        <label class="s-label">Assistant access <span class="s-hint">programs allowed to see what cue is doing</span></label>
+        <div class="s-callers" id="applink-callers"></div>
+
+        <div class="s-status" id="s-status"></div>
+      </div>
+
+      <!-- Tab: Profile & Interview Prep -->
+      <div class="s-body s-tab-pane hidden" id="tab-profile" data-pane="profile">
+        <div class="profile-import-bar">
+          <label class="s-label" for="profile-resume" style="margin:0;">Résumé / CV <span class="s-hint">grounds answers in your real experience</span></label>
+          <button id="profile-import-btn" type="button" class="s-action">Import PDF / DOCX / TXT…</button>
+        </div>
+        <div id="profile-import-status" class="s-note"></div>
+        <textarea id="profile-resume" rows="5" spellcheck="false" placeholder="Paste your résumé text here or import a PDF/DOCX/TXT file…"></textarea>
+
+        <label class="s-label" for="profile-jd">Target Job Description <span class="s-hint">tailors responses to the role</span></label>
+        <textarea id="profile-jd" rows="4" spellcheck="false" placeholder="Paste the job description or key role requirements…"></textarea>
+
+        <!-- Company Dossier section -->
+        <div id="company-dossier-wrap" class="company-dossier-wrap">
+          <div class="s-field" style="margin-bottom:8px;">
+            <span>Target Company</span>
+            <input id="dossier-company-input" type="text" placeholder="e.g. Stripe, Google, OpenAI (auto-detected from JD or type here)" autocomplete="off" />
+          </div>
+          <div class="dossier-action-bar">
+            <button id="dossier-research-btn" type="button" class="s-action primary">Research Company</button>
+            <button id="dossier-clear-btn" type="button" class="s-action danger hidden">Clear Dossier</button>
+            <span id="dossier-spinner" class="dossier-spinner hidden">Researching company…</span>
+          </div>
+          <div id="dossier-candidates-wrap" class="dossier-candidates-wrap hidden">
+            <span class="s-note">Multiple companies detected. Choose one:</span>
+            <div id="dossier-candidates-list" class="dossier-candidates-list"></div>
+          </div>
+          <div id="dossier-status-msg" class="s-note"></div>
+
+          <!-- Dossier Card -->
+          <div id="dossier-card" class="dossier-card hidden">
+            <div class="dossier-card-head">
+              <div class="dossier-title-row">
+                <span id="dossier-company-name" class="dossier-company-name"></span>
+                <span id="dossier-badge" class="dossier-badge"></span>
+              </div>
+              <div class="dossier-head-actions">
+                <span id="dossier-time" class="dossier-time"></span>
+                <button id="dossier-refresh-btn" type="button" class="btn-ghost btn-xs" title="Refresh dossier">↻ Refresh</button>
+              </div>
+            </div>
+
+            <div class="dossier-card-body">
+              <div class="dossier-section" id="dossier-sec-overview">
+                <div class="dossier-sec-title">Overview</div>
+                <div class="dossier-sec-content" id="dossier-val-overview"></div>
+              </div>
+              <div class="dossier-section" id="dossier-sec-whatTheyDo">
+                <div class="dossier-sec-title">What They Do</div>
+                <div class="dossier-sec-content" id="dossier-val-whatTheyDo"></div>
+              </div>
+              <div class="dossier-section" id="dossier-sec-recentNews">
+                <div class="dossier-sec-title">Recent News</div>
+                <div class="dossier-sec-content" id="dossier-val-recentNews"></div>
+              </div>
+              <div class="dossier-section" id="dossier-sec-cultureValues">
+                <div class="dossier-sec-title">Culture &amp; Values</div>
+                <div class="dossier-sec-content" id="dossier-val-cultureValues"></div>
+              </div>
+              <div class="dossier-section" id="dossier-sec-likelyTopics">
+                <div class="dossier-sec-title">Likely Interview Topics</div>
+                <div class="dossier-sec-content" id="dossier-val-likelyTopics"></div>
+              </div>
+              <div class="dossier-section" id="dossier-sec-questionsToAsk">
+                <div class="dossier-sec-title">Questions to Ask Them</div>
+                <div class="dossier-sec-content" id="dossier-val-questionsToAsk"></div>
+              </div>
+              <div class="dossier-section hidden" id="dossier-sec-notes">
+                <div class="dossier-sec-title">From Your Notes</div>
+                <div class="dossier-sec-content" id="dossier-val-notes"></div>
+              </div>
+              <div class="dossier-citations-wrap hidden" id="dossier-citations-wrap">
+                <div class="dossier-sec-title">Sources &amp; Grounding</div>
+                <div class="dossier-citations-list" id="dossier-citations-list"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <label class="s-label" for="profile-star">STAR Stories &amp; Key Achievements <span class="s-hint">injected on behavioral questions</span></label>
+        <textarea id="profile-star" rows="4" spellcheck="false" placeholder="3-5 bulleted STAR stories or metrics you want cue to draw from…"></textarea>
+      </div>
+
+      <!-- Tab: Transcription -->
+      <div class="s-body s-tab-pane hidden" data-pane="transcription">
+        <label class="s-label">Speech-to-text provider</label>
+        <div class="s-seg s-seg-wrap" id="stt-provider-seg">
+          <button data-stt-provider="auto">Auto</button>
+          <button data-stt-provider="gemini">Gemini</button>
+          <button data-stt-provider="local">Local</button>
+          <button data-stt-provider="openai">OpenAI</button>
+          <button data-stt-provider="custom">Custom</button>
+        </div>
+        <div class="s-note">Local mode keeps microphone and meeting audio on this computer. It never silently falls back to a cloud transcription provider. Custom sends audio to the Base URL and Custom key set on the API Keys tab (requires both).</div>
+
+        <div id="gemini-stt-row" class="s-field">
+          <div class="section-head-with-action" style="width:100%;">
+            <label class="s-label" for="gemini-stt-model-select" style="margin:0;">Gemini transcription model</label>
+            <button type="button" class="btn-ghost btn-xs" id="refresh-gemini-stt-btn">Refresh</button>
+          </div>
+          <div class="s-input-group" style="width:100%;">
+            <select class="s-select" id="gemini-stt-model-select" style="width:100%;"></select>
+          </div>
+          <div class="s-note">Choose which Gemini speech-to-text model transcribes live microphone and meeting audio.</div>
+        </div>
+
+        <div id="gemini-stt-fallback-row" class="s-field">
+          <label class="s-label" for="gemini-stt-fallback-select">Fallback transcription model <span class="s-hint">used automatically if primary hits 429 quota or fails</span></label>
+          <div class="s-input-group" style="width:100%;">
+            <select class="s-select" id="gemini-stt-fallback-select" style="width:100%;"></select>
+          </div>
+          <div id="gemini-stt-fallback-desc" class="s-note"></div>
+        </div>
+
+        <label class="s-label" for="sttDictionaryInput">Custom vocabulary / dictionary <span class="s-hint">up to 100 terms · comma or newline separated</span></label>
+        <textarea id="sttDictionaryInput" class="s-textarea" rows="3" placeholder="e.g. Kubernetes, GraphQL, CockroachDB, gRPC, FastAPI"></textarea>
+        <div class="s-note">Sent to Deepgram, Soniox, Google Cloud Speech, OpenAI Realtime, and Whisper to improve recognition of technical terms, names, and acronyms.</div>
+
+        <label class="s-label">Meeting audio <span class="s-hint">transcribe the other side of a call</span></label>
+        <div class="s-seg" id="meeting-audio-seg">
+          <button data-meeting-audio="off">Off</button>
+          <button data-meeting-audio="on">On</button>
+        </div>
+        <div class="s-note" id="meeting-audio-note"></div>
+
+        <label class="s-label">Autonomous answering <span class="s-hint">answers spoken questions automatically when they finish</span></label>
+        <div class="s-seg" id="auto-answer-seg">
+          <button data-auto-answer="off">Off</button>
+          <button data-auto-answer="on">On</button>
+        </div>
+        <div class="s-note" id="auto-answer-note">Waits for a complete question and a natural pause on the other side of the call before answering. Ignores greetings, audio checks, and your own voice.</div>
+
+        <div class="autoanswer-log-card">
+          <div class="autoanswer-log-head">
+            <span class="s-label" style="margin:0;">Trigger history &amp; decision log</span>
+            <button id="refresh-autoanswer-log-btn" type="button" class="btn-ghost btn-xs">↻ Refresh log</button>
+          </div>
+          <div id="autoanswer-log-list" class="autoanswer-log-list">
+            <div class="s-note">No auto-answer decisions recorded yet.</div>
+          </div>
+        </div>
+
+        <div class="whisper-card">
+          <div class="whisper-runtime-row">
+            <span class="s-label">whisper.cpp runtime</span>
+            <span id="whisper-runtime-status" class="whisper-badge">Checking…</span>
+          </div>
+
+          <label class="s-label" for="whisper-model">Local model</label>
+          <select id="whisper-model" class="s-select"></select>
+          <div id="whisper-model-detail" class="s-note"></div>
+
+          <div id="whisper-progress-wrap" class="whisper-progress-wrap hidden">
+            <progress id="whisper-progress" max="100" value="0"></progress>
+            <span id="whisper-progress-label">0%</span>
+          </div>
+
+          <div class="whisper-actions">
+            <button id="whisper-download" class="s-action">Download</button>
+            <button id="whisper-cancel" class="s-action hidden">Cancel</button>
+            <button id="whisper-import" class="s-action">Import…</button>
+            <button id="whisper-test-btn" type="button" class="s-action">Test Whisper</button>
+            <button id="whisper-delete" class="s-action danger" disabled>Delete</button>
+          </div>
+          <div id="whisper-test-status" class="s-note"></div>
+
+          <div class="s-field">
+            <span>Language</span>
+            <select id="whisper-language" class="s-select compact">
+              <option value="auto">Auto-detect</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+          <div class="s-field">
+            <span>CPU threads</span>
+            <input id="whisper-threads" type="number" min="0" max="64" step="1" value="0" />
+          </div>
+          <div class="s-note">Use 0 for whisper.cpp's default. English-only models always use English regardless of the language setting.</div>
+        </div>
+
+        <div class="s-status" id="whisper-status"></div>
+
+        <label class="s-label">Meeting slides <span class="s-hint">opt-in · auto-captions while listening · memory-only</span></label>
+        <div class="s-field"><span>Track slides</span><input id="slides-enabled" type="checkbox" style="width:auto;" /></div>
+        <div class="s-field"><span>Check every (ms)</span><input id="slides-interval" type="number" min="1500" max="15000" step="500" value="3000" /></div>
+        <div class="s-note">Captures a tiny hash every few seconds, captions only on stable change with your chat model. No images stored; clear with transcript.</div>
+      </div>
+
+      <!-- Tab: Style -->
+      <div class="s-body s-tab-pane hidden" data-pane="style">
+        <div class="session-instructions-block">
+          <div class="section-head-with-action">
+            <label class="s-label" for="session-instructions" style="margin:0;">Session instructions <span class="s-hint">temporary steering for this specific meeting or task</span></label>
+            <button id="clear-session-instructions-btn" type="button" class="s-action danger btn-xs">Clear session</button>
+          </div>
+          <textarea id="session-instructions" rows="4" spellcheck="false" placeholder="e.g. This time give me the full script so I can talk about this for 2 minutes...&#10;- Or: In this assessment give me best and second best."></textarea>
+          <div class="s-note">Applied immediately to all answers in this session. Unlike permanent AI rules, these can be set or cleared anytime for a specific interview, assessment, or presentation.</div>
+        </div>
+        <label class="s-label">AI rules <span class="s-hint">how the AI should write its responses</span></label>
+        <textarea id="ai-rules" rows="10" spellcheck="false" placeholder="e.g.
+- Never use em-dashes.
+- Reply in 2-3 short bullet points.
+- Use a casual, first-person tone.
+- Avoid jargon; explain technical terms.
+- Don&#39;t start with &quot;I&quot;.
+"></textarea>
+        <div class="s-counter"><span id="ai-rules-count">0</span> characters</div>
+        <div class="s-hint-block">
+          These rules tell cue <strong>how</strong> to write, not <strong>what</strong> to say. Use one imperative sentence per line (e.g. <em>Never use em-dashes.</em>). They apply to every mode except coding-problem solves (LeetCode), which stays strict. Stored locally; never sent anywhere except the AI provider when cue answers a question.
+        </div>
+      </div>
+
+      <!-- Tab: Hotkeys -->
+      <div class="s-body s-tab-pane hidden" data-pane="hotkeys">
+        <label class="s-label">Keyboard Shortcuts <span class="s-hint">all shortcuts work globally across all applications</span></label>
+        <div class="hotkeys-grid">
+          <div class="hotkey-group">
+            <div class="hotkey-group-title">Primary Copilot Actions</div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Look at screen &amp; immediate answer</span>
+              <span class="hotkey-keys"><span class="keycap">Ctrl</span><span class="keycap">Enter</span></span>
+            </div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Smart assist (screen + live transcript)</span>
+              <span class="hotkey-keys"><span class="keycap">Ctrl</span><span class="keycap">Shift</span><span class="keycap">Enter</span></span>
+            </div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Toggle ask composer with stealth typing</span>
+              <span class="hotkey-keys"><span class="keycap">Ctrl</span><span class="keycap">K</span></span>
+            </div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Reset view, cancel generation &amp; queues</span>
+              <span class="hotkey-keys"><span class="keycap">Ctrl</span><span class="keycap">R</span></span>
+            </div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Toggle smart model tier</span>
+              <span class="hotkey-keys"><span class="keycap">Ctrl</span><span class="keycap">Shift</span><span class="keycap">Alt</span><span class="keycap">S</span></span>
+            </div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Toggle autonomous question answering</span>
+              <span class="hotkey-keys"><span class="keycap">Ctrl</span><span class="keycap">Shift</span><span class="keycap">Alt</span><span class="keycap">A</span></span>
+            </div>
+          </div>
+
+          <div class="hotkey-group">
+            <div class="hotkey-group-title">Pass-Through &amp; Interactivity</div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Open Settings (pass-through mode)</span>
+              <span class="hotkey-keys"><span class="keycap">Ctrl</span><span class="keycap">,</span></span>
+            </div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Unlock / Lock interactive clicking</span>
+              <span class="hotkey-keys"><span class="keycap">Ctrl</span><span class="keycap">Shift</span><span class="keycap">,</span></span>
+            </div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Toggle overlay visibility</span>
+              <span class="hotkey-keys"><span class="keycap">Ctrl</span><span class="keycap">\</span></span>
+            </div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Emergency recovery (restore &amp; show overlay)</span>
+              <span class="hotkey-keys"><span class="keycap">Ctrl</span><span class="keycap">Shift</span><span class="keycap">R</span></span>
+            </div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Quit cue application</span>
+              <span class="hotkey-keys"><span class="keycap">Ctrl</span><span class="keycap">Q</span></span>
+            </div>
+          </div>
+
+          <div class="hotkey-group">
+            <div class="hotkey-group-title">Navigation &amp; Scrolling</div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Scroll AI response up / down</span>
+              <span class="hotkey-keys"><span class="keycap">Alt</span><span class="keycap">↑</span> / <span class="keycap">↓</span></span>
+            </div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Scroll code blocks horizontally</span>
+              <span class="hotkey-keys"><span class="keycap">Alt</span><span class="keycap">←</span> / <span class="keycap">→</span></span>
+            </div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Previous / Next response turn</span>
+              <span class="hotkey-keys"><span class="keycap">Ctrl</span><span class="keycap">Shift</span><span class="keycap">↑</span> / <span class="keycap">↓</span></span>
+            </div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Move overlay position (50px steps)</span>
+              <span class="hotkey-keys"><span class="keycap">Ctrl</span><span class="keycap">Arrows</span></span>
+            </div>
+          </div>
+
+          <div class="hotkey-group">
+            <div class="hotkey-group-title">Appearance &amp; Context</div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Increase / decrease overlay opacity</span>
+              <span class="hotkey-keys"><span class="keycap">Ctrl</span><span class="keycap">Shift</span><span class="keycap">]</span> / <span class="keycap">[</span></span>
+            </div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Toggle ultra-transparency mode</span>
+              <span class="hotkey-keys"><span class="keycap">Ctrl</span><span class="keycap">Shift</span><span class="keycap">V</span></span>
+            </div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Attach context files (PDF, DOCX, Code)</span>
+              <span class="hotkey-keys"><span class="keycap">Ctrl</span><span class="keycap">O</span></span>
+            </div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Remove last attached context file</span>
+              <span class="hotkey-keys"><span class="keycap">Ctrl</span><span class="keycap">Shift</span><span class="keycap">O</span></span>
+            </div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Capture active browser page (Extension)</span>
+              <span class="hotkey-keys"><span class="keycap">Ctrl</span><span class="keycap">Shift</span><span class="keycap">B</span></span>
+            </div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Toggle live meeting &amp; microphone listening</span>
+              <span class="hotkey-keys"><span class="keycap">Ctrl</span><span class="keycap">Shift</span><span class="keycap">L</span></span>
+            </div>
+            <div class="hotkey-row">
+              <span class="hotkey-desc">Clear transcript history</span>
+              <span class="hotkey-keys"><span class="keycap">Ctrl</span><span class="keycap">Shift</span><span class="keycap">Alt</span><span class="keycap">M</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab: Companion -->
+      <div class="s-body s-tab-pane hidden" id="tab-companion" data-pane="companion">
+        <div class="companion-card">
+          <label class="s-label">Browser Companion</label>
+          <div class="s-note">Pair with the Natively browser extension or Cue Companion to capture webpage DOM text &amp; selections directly into prompt context.</div>
+          <div class="companion-status-row">
+            <span class="companion-status-badge" id="companion-status-badge">Checking…</span>
+            <span class="companion-port-label" id="companion-port-label">Port: 4123</span>
+          </div>
+          <div class="companion-actions">
+            <button id="companion-arm-btn" class="s-action primary" type="button">Connect</button>
+            <button id="companion-capture-btn" class="s-action" type="button">Capture active tab</button>
+          </div>
+          <div id="companion-arm-status" class="s-note"></div>
+          <div class="s-note" style="margin-top:6px;"><strong>Global Hotkey:</strong> Press <kbd>Ctrl+Shift+B</kbd> (or <kbd>Ctrl+Alt+B</kbd>) from any browser window to instantly capture the active tab into Cue context.</div>
+          <div class="s-field" style="margin-top:10px;">
+            <span>Pairing string</span>
+            <div style="display:flex;gap:6px;flex:1;">
+              <input id="companion-pairing-string" type="text" readonly style="font-family:var(--mono);font-size:11px;" placeholder="4123:..." />
+              <button id="companion-copy-pair-btn" class="s-action" type="button" style="white-space:nowrap;">Copy</button>
+            </div>
+          </div>
+          <div class="s-note">In the Natively extension popup, click <strong>Connect to Natively</strong>, or expand <strong>Pair manually instead</strong> and paste this pairing string.</div>
+          <div class="s-field" style="margin-top:12px;">
+            <span>Auto-attach</span>
+            <label class="s-note" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+              <input id="companion-auto-attach" type="checkbox" checked style="width:auto;" />
+              Automatically use captured page context in next answer
+            </label>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- First-run tutorial / walkthrough -->
+  <div id="onboard-scrim" class="hidden">
+    <div id="onboard" class="glass">
+      <div class="ob-dots" id="ob-dots"></div>
+      <div class="ob-icon" id="ob-icon"></div>
+      <div class="ob-title" id="ob-title"></div>
+      <div class="ob-body" id="ob-body"></div>
+      <div class="ob-buttons" id="ob-buttons"></div>
+      <div class="ob-actions">
+        <button id="ob-skip" class="ob-ghost">Skip</button>
+        <div class="spacer"></div>
+        <button id="ob-back" class="ob-ghost">Back</button>
+        <button id="ob-next" class="ob-primary">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Assistant access request. Shown in-window rather than as a native dialog:
+       cue hides its dock icon, so an OS panel never comes forward and cannot be
+       clicked. -->
+  <div id="consent-scrim" class="hidden">
+    <div id="consent" class="glass">
+      <div class="cs-title" id="cs-title"></div>
+      <div class="cs-body" id="cs-body"></div>
+      <div class="cs-actions">
+        <button id="cs-deny" class="ob-ghost">Don’t allow</button>
+        <button id="cs-allow" class="ob-primary">Allow</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="icons.js"></script>
+  <script src="../src/auto-answer.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

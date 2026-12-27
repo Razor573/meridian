@@ -1,0 +1,30 @@
+Meridian
+Copyright (C) 2026 Vagif Novruzov (Razor573)
+
+This project is licensed under the GNU General Public License v3.0 or later
+(see LICENSE).
+
+Upstream Attribution (GPL-3.0 Section 5)
+----------------------------------------
+Meridian originated in October 2026 as a derivative / hard fork of
+Blueturboguy07/cue (https://github.com/Blueturboguy07/cue), forked at commit
+18f388712633bc37694450c55c4958fce63f8392 under GPL-3.0-or-later. All upstream
+git commits and original contributor attribution are preserved intact in this
+repository's history.
+
+Substantial modifications made by Vagif Novruzov between October and December
+2026 (+29,000 lines across 78+ files) include:
+- Multi-region hedged parallel Google Cloud Vertex AI streaming with RS256
+  service-account JWT signing, abort-aware SSE reading, first-chunk deadlines,
+  watchdog keep-alive, and non-streaming fallback (src/vertex-ai.js)
+- Cross-provider fast decision routing through Gemini Decision 1 with a
+  1,200 ms timeout (src/decisions.js, src/llm.js)
+- Grounded company dossiers, claim verification, follow-up resolution, and
+  latency tracing (src/company-dossier.js, src/claim-verifier.js,
+  src/followup-resolver.js, src/latency-tracer.js)
+- Manifest V3 browser companion extension and local companion HTTP server with
+  secret redaction (companion-extension/, src/companion-server.js)
+- Dual-speaker STT cross-talk isolation, floating side-card transcript UI,
+  live collapsible thinking steps, and security/lifecycle hardening
+- Unit test suites covering Vertex hedging, decision routing, dossiers,
+  companion redaction, and cross-talk isolation
